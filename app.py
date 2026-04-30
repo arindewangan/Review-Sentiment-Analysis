@@ -1,3 +1,13 @@
+# =============================================================================
+# Amazon Reviews Sentiment Analysis - Data Mining Project
+# Algorithm: Logistic Regression (Supervised Classification)
+# Dataset: Amazon Reviews Dataset
+# Dataset URL: https://www.kaggle.com/datasets/walimuhammadahmad/amazone-reviews
+#
+# Dependencies (install via: pip install -r requirements.txt):
+#   pandas, numpy, scikit-learn, streamlit, matplotlib
+# =============================================================================
+
 import streamlit as st
 import pickle
 import json
