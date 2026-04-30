@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Project Specific Data & Models
+*.csv
+*.pkl
+metrics.json
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+ARIN_DATA_MINING_PROJECT_REPORT.pdf
