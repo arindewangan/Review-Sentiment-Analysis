@@ -1,149 +1,136 @@
 # =============================================================================
-# Amazon Reviews Sentiment Analysis - Data Mining Project
-# Algorithm: Logistic Regression (Supervised Classification)
-# Dataset: Amazon Reviews Dataset
-# Dataset URL: https://www.kaggle.com/datasets/walimuhammadahmad/amazone-reviews
-#
-# Dependencies (install via: pip install -r requirements.txt):
-#   pandas, numpy, scikit-learn, streamlit, matplotlib
+# Amazon Reviews Sentiment Analysis
+# Run: streamlit run app.py
 # =============================================================================
 
 import streamlit as st
-import pickle
-import json
 import pandas as pd
+from model import train, predict, predict_batch
 
-# --- SET UP ---
-st.set_page_config(page_title="Review Sentiment Analysis", page_icon="😊", layout="centered")
+st.set_page_config(page_title="Review Sentiment Analysis", layout="centered")
 
-# Custom CSS for better aesthetics
 st.markdown("""
 <style>
-    .main-title {
-
-        text-align: center;
-        font-size: 3rem;
-        font-weight: 800;
-        margin-bottom: 0px;
-    }
-    .sub-title {
-        opacity: 0.7;
-        text-align: center;
-        font-size: 1.2rem;
-        margin-bottom: 30px;
-    }
-    .prediction-box-positive {
-        background-color: #dcfce7;
-        color: #166534;
-        padding: 20px;
-        border-radius: 12px;
-        border-left: 6px solid #22c55e;
-        text-align: center;
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin-top: 20px;
-        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-    }
-    .prediction-box-negative {
-        background-color: #fee2e2;
-        color: #991b1b;
-        padding: 20px;
-        border-radius: 12px;
-        border-left: 6px solid #ef4444;
-        text-align: center;
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin-top: 20px;
-        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-    }
-    .stButton>button {
-        width: 100%;
-        background-color: #3b82f6;
-        color: white;
-        border-radius: 8px;
-        height: 50px;
-        font-size: 1.2rem;
-        font-weight: 600;
-        transition: all 0.3s ease;
-        border: none;
-    }
-    .stButton>button:hover {
-        background-color: #2563eb;
-        transform: scale(1.02);
-    }
+    .main-title { text-align:center; font-size:3rem; font-weight:800; margin-bottom:0 }
+    .sub-title  { opacity:.7; text-align:center; font-size:1.2rem; margin-bottom:30px }
+    .pos { background:#dcfce7; color:#166534; padding:20px; border-radius:12px;
+           border-left:6px solid #22c55e; text-align:center; font-size:1.5rem;
+           font-weight:700; margin-top:20px }
+    .neg { background:#fee2e2; color:#991b1b; padding:20px; border-radius:12px;
+           border-left:6px solid #ef4444; text-align:center; font-size:1.5rem;
+           font-weight:700; margin-top:20px }
+    .stButton>button { width:100%; background:#3b82f6; color:white; border-radius:8px;
+                       height:50px; font-size:1.2rem; font-weight:600; border:none }
+    .stButton>button:hover { background:#2563eb }
 </style>
 """, unsafe_allow_html=True)
 
-@st.cache_resource
-def load_models():
-    try:
-        with open("sentiment_model.pkl", "rb") as f:
-            model = pickle.load(f)
-        with open("vectorizer.pkl", "rb") as f:
-            vectorizer = pickle.load(f)
-        with open("metrics.json", "r") as f:
-            metrics = json.load(f)
-        return model, vectorizer, metrics
-    except FileNotFoundError:
-        return None, None, None
 
-model, vectorizer, metrics = load_models()
+@st.cache_resource(show_spinner="Training model on Amazon Reviews...")
+def load_model():
+    return train()
+
 
 st.markdown('<div class="main-title">Review Sentiment Analyzer</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-title">Powered by Logistic Regression & TF-IDF</div>', unsafe_allow_html=True)
 
-if model is None or vectorizer is None:
-    st.error("⚠️ Model files not found. Please run the training script (`train.py`) first to generate `sentiment_model.pkl`, `vectorizer.pkl` and `metrics.json`.")
-else:
-    tab1, tab2 = st.tabs(["💬 Sentiment Analyzer", "📊 Model Metrics"])
-    
-    with tab1:
-        with st.container():
-            st.write("### 📝 Enter a review to analyze:")
-            user_input = st.text_area("Review Text", placeholder="e.g., This product is absolutely amazing and worth the price!", height=150, label_visibility="collapsed")
-            
-            if st.button("Analyze Sentiment"):
-                if user_input.strip() == "":
-                    st.warning("Please enter some text to analyze.")
-                else:
-                    with st.spinner("Analyzing sentiment..."):
-                        vec = vectorizer.transform([user_input])
-                        prediction = model.predict(vec)[0]
-                        
-                        if prediction == 1:
-                            st.markdown('<div class="prediction-box-positive">😊 Positive Sentiment</div>', unsafe_allow_html=True)
-                            st.balloons()
-                        else:
-                            st.markdown('<div class="prediction-box-negative">😠 Negative Sentiment</div>', unsafe_allow_html=True)
-                            
-    with tab2:
-        st.write("### Model Evaluation Overview")
-        if metrics:
-            # Layout the metrics in columns
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Overall Accuracy", f"{metrics['test_accuracy']:.2%}")
-            col2.metric("Train Accuracy", f"{metrics['train_accuracy']:.2%}")
-            col3.metric("Training Samples", f"{metrics['train_size']:,}")
-            
-            st.divider()
-            
-            # Classification Report
-            st.write("#### Classification Report")
-            report_df = pd.DataFrame(metrics['classification_report']).transpose()
-            # Styler objects cannot be directly passed to st.dataframe sometimes depending on version,
-            # but st.dataframe(report_df) is fine. We'll format the columns.
-            st.dataframe(report_df.style.format("{:.3f}"), width="stretch")
-            
-            st.divider()
-            
-            # Confusion Matrix
-            st.write("#### Confusion Matrix")
-            cm = metrics['confusion_matrix']
-            cm_df = pd.DataFrame(
-                cm, 
-                columns=["Predicted: Negative (0)", "Predicted: Positive (1)"], 
-                index=["Actual: Negative (0)", "Actual: Positive (1)"]
-            )
-            st.dataframe(cm_df, width="stretch")
+model, vectorizer, metrics, dataset_info = load_model()
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "Sentiment Analyzer",
+    "Batch Analysis",
+    "Model Metrics",
+    "Dataset Overview",
+])
+
+# --- Tab 1: Single Review ---
+with tab1:
+    st.write("### Enter a review to analyze:")
+    user_input = st.text_area("Review Text", placeholder="e.g., This product is absolutely amazing!", height=150, label_visibility="collapsed")
+
+    if st.button("Analyze Sentiment"):
+        if not user_input.strip():
+            st.warning("Please enter some text to analyze.")
         else:
-            st.info("Metrics not found. Please train the model again.")
+            sentiment, confidence = predict(model, vectorizer, user_input)
+
+            if sentiment == "Positive":
+                st.markdown('<div class="pos">Positive Sentiment</div>', unsafe_allow_html=True)
+                st.balloons()
+            else:
+                st.markdown('<div class="neg">Negative Sentiment</div>', unsafe_allow_html=True)
+
+            st.markdown(f"**Confidence:** the model is **{confidence}%** sure about this prediction.")
+            st.progress(int(confidence))
+
+# --- Tab 2: Batch Analysis ---
+with tab2:
+    st.write("### Batch Sentiment Analysis")
+    st.caption("Upload a CSV file with a column named **text** (or the first column will be used).")
+
+    uploaded = st.file_uploader("Upload CSV", type=["csv"])
+    if uploaded:
+        batch_df = pd.read_csv(uploaded)
+        text_col = "text" if "text" in batch_df.columns else batch_df.columns[0]
+        batch_df = batch_df[[text_col]].dropna()
+        batch_df.columns = ["text"]
+
+        results   = predict_batch(model, vectorizer, batch_df["text"])
+        result_df = batch_df.copy()
+        result_df["Sentiment"]  = [r["Sentiment"]  for r in results]
+        result_df["Confidence"] = [r["Confidence"] for r in results]
+
+        pos_count = sum(1 for r in results if r["Sentiment"] == "Positive")
+        neg_count = len(results) - pos_count
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Total Reviews", len(results))
+        c2.metric("Positive",      pos_count)
+        c3.metric("Negative",      neg_count)
+
+        st.divider()
+        st.dataframe(result_df, use_container_width=True)
+
+        csv_out = result_df.to_csv(index=False).encode("utf-8")
+        st.download_button("Download Results as CSV", csv_out, "sentiment_results.csv", "text/csv")
+
+# --- Tab 3: Model Metrics ---
+with tab3:
+    st.write("### Model Evaluation Overview")
+    report = metrics["classification_report"]
+
+    st.caption(f"Best regularization parameter (C): **{metrics['best_C']}**")
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Train Accuracy", f"{metrics['train_accuracy']:.2%}")
+    c2.metric("Test Accuracy",  f"{metrics['test_accuracy']:.2%}")
+    c3.metric("Precision", f"{report['weighted avg']['precision']:.2%}")
+    c4.metric("Recall",    f"{report['weighted avg']['recall']:.2%}")
+    c5.metric("F1-Score",  f"{report['weighted avg']['f1-score']:.2%}")
+
+    st.divider()
+    st.write("#### Confusion Matrix")
+    cm = metrics["confusion_matrix"]
+    st.dataframe(pd.DataFrame(
+        cm,
+        columns=["Predicted: Negative", "Predicted: Positive"],
+        index=["Actual: Negative", "Actual: Positive"],
+    ), use_container_width=True)
+
+# --- Tab 4: Dataset Overview ---
+with tab4:
+    st.write("### Dataset Overview")
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Reviews",       f"{dataset_info['total']:,}")
+    c2.metric("Positive Reviews",    f"{dataset_info['positive']:,}")
+    c3.metric("Negative Reviews",    f"{dataset_info['negative']:,}")
+    c4.metric("Avg Review Length",   f"{dataset_info['avg_review_length']} words")
+
+    st.divider()
+    st.write("#### Class Distribution")
+    dist_df = pd.DataFrame({
+        "Sentiment": ["Positive", "Negative"],
+        "Count":     [dataset_info["positive"], dataset_info["negative"]],
+    })
+    st.bar_chart(dist_df.set_index("Sentiment"))

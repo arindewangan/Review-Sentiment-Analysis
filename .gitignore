@@ -13,8 +13,8 @@ env.bak/
 venv.bak/
 
 # Project Specific Data & Models
-*.csv
 *.pkl
+amazon_reviews.csv
 metrics.json
 
 # Jupyter Notebook
